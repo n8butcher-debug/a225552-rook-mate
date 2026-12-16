@@ -1,0 +1,958 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,booktabs,geometry,xcolor,fancyhdr,tikz,hyperref}
+\geometry{left=1.08in,right=1.08in,top=1.04in,bottom=1.00in,headheight=15pt,headsep=21pt,footskip=31pt}
+\definecolor{ink}{HTML}{143C44}
+\definecolor{blue}{HTML}{155C67}
+\definecolor{grey}{HTML}{516064}
+\definecolor{pale}{HTML}{DDEAE9}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,
+pdftitle={The longest mate with king and rook against king on a square board},pdfauthor={Nathan Butcher},
+pdfsubject={A proposed proof of OEIS A225552 and a partial formalization in Lean 4}}
+\urlstyle{same}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\sffamily\small\color{ink}The longest rook mate on a square board}
+\rhead{\sffamily\small\color{grey}Nathan Butcher}
+\lfoot{\sffamily\footnotesize\color{grey}A225552\quad/\quad Preprint for review\quad/\quad 16 December 2026}
+\rfoot{\sffamily\small\color{ink}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancypagestyle{first}{\fancyhead{}\renewcommand{\headrulewidth}{0pt}}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-2.6ex \@plus -1ex \@minus -.2ex}{1.35ex \@plus .2ex}{\normalfont\Large\bfseries\color{ink}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-2.0ex \@plus -.5ex \@minus -.2ex}{.8ex \@plus .2ex}{\normalfont\large\bfseries\color{ink}}}
+\makeatother
+\newtheorem{prop}{Proposition}
+\newtheorem{lemma}[prop]{Lemma}
+\newtheorem{claim}[prop]{Claim}
+\newtheorem{cor}[prop]{Corollary}
+\newcommand{\fl}[1]{\left\lfloor #1\right\rfloor}
+\newcommand{\ind}[1]{[\,#1\,]}
+\newcommand{\ep}{\varepsilon}
+\newcommand{\file}[1]{{\small\ttfamily\detokenize{#1}}}
+\newcommand{\code}[1]{{\small\ttfamily\detokenize{#1}}}
+\newcommand{\note}[1]{\par\medskip\noindent{\small\color{grey}#1\par}}
+\newcommand{\lead}[1]{\par\smallskip\noindent{\bfseries #1}\enspace}
+\setlength{\parindent}{1.22em}
+\setlength{\parskip}{2pt plus .6pt minus .3pt}
+\setlength{\abovedisplayskip}{7pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{7pt plus 2pt minus 2pt}
+\setlength{\emergencystretch}{1.5em}
+\linespread{1.105}
+\raggedbottom
+\begin{document}
+\thispagestyle{first}
+\noindent{\color{blue}\sffamily\small\bfseries COMBINATORIAL GAMES\hfill PREPRINT FOR REVIEW\quad V1}\par
+\vspace{12pt}
+\noindent{\color{ink}\fontsize{23.5}{27}\selectfont\bfseries
+The longest mate with king and rook\\against king on a square board\par}
+\vspace{6pt}
+\noindent{\sffamily\large\color{blue}A proposed proof of OEIS A225552 and a partial formalization in Lean 4\par}
+\vspace{14pt}
+\noindent{\large Nathan Butcher}\hfill 16 December 2026\par
+\medskip
+\noindent{\color{ink}\rule{\linewidth}{.6pt}}
+\begin{quote}\small
+\noindent\textbf{Abstract.}
+How long can the lone king survive against a king and rook if White moves first?
+We give a proposed computer-assisted proof of the formula in A225552 for boards
+of side at least 25. Full-board searches cover sides 25 through 101. For large boards,
+Black defends near the center while the white king walks in from a corner.
+White's matching strategy cuts off a rank and pursues the king into a region
+where a finite table prices each continuation. The mathematical argument uses
+transfer lemmas to apply these tables on boards of unbounded size.
+Independently, we prove in Lean that $-23\le 3a(n)-7n\le27$ for $n\ge58$.
+This gives the limiting slope $7/3$. The Lean proof of the exact formula still
+requires four finite checks.
+\end{quote}
+
+\section{The question}
+Let $a(n)$ be the largest of the shortest forced mate times over winning legal
+White starts on an $n\times n$ board, counted in White moves.
+The conjecture recorded in the OEIS \cite{oeis} has an exact threshold.
+On side 24 the maximum is 54 and the proposed expression gives 53.
+On side 25 the two values agree at 56. The same entry also records the
+asymptotic prediction $a(n)\sim7n/3$.
+
+\begin{claim}[Proposed exact maximum]\label{cl:main}
+For every integer $n\ge25$,
+\begin{equation}\label{target}
+ a(n)=T(n),\qquad T(n)=2n-3+\fl{\frac{n+1}{2}}-\fl{\frac n6}.
+\end{equation}
+\end{claim}
+
+The identity $T(n+6)=T(n)+14$ suggests looking for a strategy with a periodic
+correction to a linear cost. The main difficulty is that moving the board edge
+can change the legal replies. We handle the edge separately on both sides of
+the argument. Sections~\ref{sec:search}--\ref{sec:end} present the proposed
+proof, with its finite calculations and detailed case arguments in the
+accompanying supplement. Section~\ref{sec:lean} states the independent formal
+results. Its bounds remain valid even if a transfer in the proposed proof
+needs correction.
+
+\note{\textbf{Status.} This draft is for independent review. The proof of
+Claim~\ref{cl:main} combines written arguments with executable checks.
+The exact equality for all sides has not been verified in Lean.}
+\newpage
+
+\section{Rules and proof obligations}\label{sec:rules}
+Write $N=n-1$. Each piece occupies a square in $\{0,\ldots,N\}^2$.
+A position is a triple $(W,R,B)$ giving the white king, white rook and black
+king. All three squares are distinct, and the kings have Chebyshev distance
+at least two. On a White start, the rook must not attack $B$.
+Rook moves have positive length along an unobstructed rank or file.
+A king moves to a neighbor, stays away from the opposing king and cannot
+move into check. When Black moves we test rook attack on the destination
+after vacating the old square. Capturing the rook, stalemate and infinite
+play are draws. There is no move limit.
+
+\subsection{Counting White moves}
+Let $F_0=\varnothing$. A position belongs to $F_{j+1}$ if White has a legal
+action such that the resulting Black turn satisfies both conditions below.
+\begin{enumerate}
+\item Black is in check or has a legal move.
+\item Every legal reply leaves the rook on the board and gives a position in $F_j$.
+\end{enumerate}
+With no legal reply the first condition requires checkmate. Write
+$H(s)=\min\{j:s\in F_j\}$, taking $H(s)=\infty$ for a draw. Thus $a(n)$ is the
+maximum of the finite values on legal starts. This agrees with the statement
+used in the Lean project \cite{lts}. If a position takes $k=2q+p$ individual
+moves, or \emph{plies}, to mate, then $p=1$ for White to play and $p=0$ for
+Black to play. Exactly $q+p$ moves are White's.
+
+\begin{lemma}[Two certificate rules]\label{rules}
+An integral upper allowance $u\ge0$ is sufficient if at every nonterminal entry
+White can mate immediately within the allowance or play a legal move that
+permits replies, excludes capture and gives every reply an allowance at most
+$u-1$. A lower estimate $\ell>1$ is valid if every White action permits a draw
+or a reply with estimate at least $\ell-1$, and none mates immediately.
+\end{lemma}
+\begin{proof}
+For the upper bound use induction on $u$, with no positive-length win allowed
+at zero. For the lower bound suppose $H<\ell$ is finite and choose such a
+counterexample with least $H$. An optimal first move leaves no draw and cannot
+mate. The specified reply has $H'\le H-1<\ell-1\le\ell'$, a contradiction.
+Estimates at most one hold automatically on White turns.
+\end{proof}
+
+When two descriptions name the same position, changing descriptions costs
+nothing. We must then supply a direct bound or a terminating order for such
+changes. Otherwise even an empty cycle could pass a local comparison.
+
+\lead{Context.} Jani\v{c}i\'c, Mari\'c and Malikovi\'c \cite{krk} study a
+winning rook strategy by computer-assisted proof. Here a winning strategy
+must also meet a specific deadline on every start. The question about counts
+at individual distances in \href{https://oeis.org/A358339}{A358339} is separate.
+
+\newpage
+\section{Full-board search through side 101}\label{sec:search}
+
+Consider the directed graph of legal positions with a side to move. Seed a
+queue with Black turns in check that have no legal reply, at distance zero.
+Process distances in increasing order. A reverse White edge marks its source
+on first encounter. A reverse Black edge removes one outstanding reply.
+A Black source enters the queue only on removal of its last reply.
+Captures count as replies but never as wins. A stalemate has no outstanding
+replies and never enters the queue.
+
+\begin{prop}[Finite calculation]\label{finite}
+The supplied full-board layers give $a(n)=T(n)$ for $25\le n\le101$.
+\end{prop}
+\begin{proof}
+The first encounter realizes the minimum over White actions. At a Black
+turn the last removed edge realizes the maximum over replies. Induction on
+the queue distance proves that each assigned value is exact. Conversely, every
+finite win enters by induction on its length. A missing distance ends the
+search, since an optimal line from a longer win would visit it.
+
+For each side take the largest occupied odd distance $k_W$ and compute
+$(k_W+1)/2$. The worksheet in the supplement compares all 77 results with
+\eqref{target}. The table shows the boundary and two large cases.
+\end{proof}
+\begin{center}
+\small
+\begin{tabular}{rrrrrrr}
+\toprule
+Side & $k_W$ & White classes & $k_B$ & Black classes & $a(n)$ & $T(n)$\\
+\midrule
+24 &107&48&108&154&54&53\\
+25 &111&61&112&195&56&56\\
+26 &115&132&116&429&58&58\\
+27 &121&61&122&195&61&61\\
+100&461&136&462&395&231&231\\
+101&467&27&468&101&234&234\\
+\bottomrule
+\end{tabular}\par
+\smallskip
+\parbox{.94\linewidth}{\footnotesize\color{grey}Counts are symmetry classes at the last
+occupied ply for each turn. Only the White column enters $a(n)$.}
+\end{center}
+
+\subsection{Two implementations}
+The main program stores masks of rook squares for each pair of kings.
+A second implementation stores triples, choosing the least image under the
+eight symmetries of the square. It counts Black replies over the \emph{whole}
+parent orbit. For each reverse edge into a single child representative,
+subtract the child orbit size. Indeed every image of the child has the same
+number of incoming edges from that parent orbit. Distinct reverse edges with
+the same parent orbit must all be counted. This handles stabilizers.
+
+The second implementation reproduced the layers on sides 3 through 27.
+For sides 28 through 100 we checked the archived rows. Side 101 uses the
+main engine with two position lookups. It gives 262,404,583,746 winning
+classes across both turns. The largest odd distance is 467, attained at
+$(W,R,B)=((100,100),(48,48),(50,50))$. This side also lies in the range
+of the general construction below.
+\newpage
+\section{Why the center matters}\label{sec:geometry}
+Assume $n\ge101$ for the rest of the proposed proof. Put
+\[
+ N=2c+\ep,\quad \ep\in\{0,1\},\quad C=N/2,\qquad
+ \kappa=8/3,\quad D(t)=\fl{\kappa t},\quad V_0=c+D(c).
+\]
+For a condition $E$ let $\ind{E}$ denote its indicator. Direct substitution
+in~\eqref{target} gives
+\begin{equation}\label{T}
+ T=V_0+c+J,\qquad
+ J=\begin{cases}
+ \ind{3\nmid c},&\ep=0,\\
+ 2+\ind{c\equiv1\pmod3},&\ep=1.
+ \end{cases}
+\end{equation}
+Here $\ep=0$ means an odd \emph{side}. For example, $n=101$ gives $c=50$,
+$D(c)=133$ and $J=1$. White must pay for an approach from the corner as
+well as for driving the black king from the center.
+
+\begin{center}
+\begin{minipage}[c]{.395\linewidth}
+\centering
+\begin{tikzpicture}[x=.54cm,y=.54cm,font=\sffamily\footnotesize]
+\foreach \i in {0,...,6} {
+\foreach \j in {0,...,6} {
+\ifodd\numexpr\i+\j\relax\fill[pale] (\i,\j) rectangle ++(1,1);\fi}}
+\draw[grey,thin] (0,0) rectangle (7,7);
+\draw[blue,line width=.8pt] (2,2) rectangle (5,5);
+\draw[blue,densely dashed] (1.5,0)--(1.5,7) (0,1.5)--(7,1.5);
+\foreach \i/\t in {0/47,1/48,3/50,5/52,6/53} {
+\node[below,text=grey] at (\i+.5,0) {\t};
+\node[left,text=grey] at (0,\i+.5) {\t};}
+\fill[ink] (3.5,3.5) circle(.416);
+\node[text=white,font=\sffamily\bfseries\footnotesize] at (3.5,3.5){B};
+\filldraw[draw=ink,fill=white,line width=.9pt] (1.5,1.5) circle(.414);
+\node[text=ink,font=\sffamily\bfseries\footnotesize] at (1.5,1.5){R};
+\draw[->,ink] (5.05,5.05) --(6.6,6.6);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.575\linewidth}\small
+\textbf{Figure 1.} The central seven files and ranks of the $101\times101$
+example. Dashed lines show the rook's reach. Black starts inside the outlined
+square. The arrow points toward the white king, off the diagram at $(100,100)$.
+
+\smallskip
+On a general board the proposed extremal White start is
+\begin{equation}\label{start}
+\begin{aligned}
+ W&=(N,N),\\
+ R&=(c-2,c-2),\\
+ B&=(c,c).
+\end{aligned}
+\end{equation}
+Neither rook line attacks the black king. The same construction works with
+a central square of four cells when $\ep=1$.
+\end{minipage}
+\end{center}
+
+\subsection{Two coordinate systems}
+For the defense, reflect the axes and transpose if necessary so that $B=(a,b)$,
+where $a\ge b$ are its distances to the two nearer edges. Apply the same
+symmetry to both white pieces. A useful cost for the part after the approach is
+\[
+ V(a,b)=a+D(b).
+\]
+A change of one in the first coordinate costs one move. A decrease of three
+in the second saves eight. For the attack we instead keep a chosen orientation
+$(X,Y)$ of $B$ until an explicit change of axes. Sorting on every step there
+would change which coordinate has weight $8/3$.
+
+In the central calculation subtract $c$ from each coordinate. Reflection
+then sends $t$ to $\ep-t$. The radius of a square is its Chebyshev distance
+to $[0,\ep]^2$ in these coordinates. The greatest radius is $c$.
+The first task is to show that Black can hold White to the full sum in
+\eqref{T}. Winning status for \eqref{start} will follow from the upper bound.
+
+\newpage
+\section{Black's defense}\label{sec:def}
+\subsection{A lower estimate in the interior}
+For $b\ge6$ use the table estimate
+\begin{equation}\label{low}
+ H\ \ge\ V(a,b)+P.
+\end{equation}
+A drawing position satisfies this estimate. There are twelve tables, indexed
+by $\ep$ and $c\bmod6$. Within each, the first three indices are
+\[
+ b\bmod6,\qquad \min(a-b,9),\qquad \min(c-a,5).
+\]
+For a nearby white king keep the two offsets $W-B$ through absolute value
+$r$, and clip each offset of $R-B$ to $[-r-2,r+2]$. Take $r=7$, except
+that $r=9$ on odd sides with $c\equiv2,5\pmod6$. If the king gap exceeds
+$r$, use a single entry $F$ at the given three indices.
+
+For $b\ge7$ the programs \file{replay.cpp} and \file{replay9.cpp} test
+every White action. A capture or a stalemate draws. In the remaining
+nonmating cases the required reply satisfies
+\begin{equation}\label{trans}
+ 1+V(a',b')+P'\ \ge\ V(a,b)+P .
+\end{equation}
+The test cannot accept an immediate mate as a defense. The following
+observations explain why the finite move lists suffice.
+
+\lead{Distances.} A step changes $a-b$ by at most two and $c-a$ by at most
+one. At their caps it suffices to try $9,10,11$ and $5,6$, respectively.
+At $c-a\ge6$ an axis cannot cross the center on the next step, and the
+successor still has capped value five. At $a-b\ge11$ the ordering cannot
+reverse and the successor difference remains at least nine. The last
+representatives allow all applicable residues. Translating both coordinates
+so that $12\le b\le17$ preserves the residue and every difference in $V$.
+Actual rank six is checked separately. Local Black moves fit even at $b=7$.
+
+\lead{Remote pieces.} A retained rook offset at the clipping threshold can
+move inward by one relative to $B$, or stay clipped. Testing the threshold
+and one extra offset covers both possibilities. The tests allow extra White
+slides, including some with the same clipped destination as the source.
+For a distant white king the gap after both moves is at least $r-1$.
+A rook in the $3\times3$ neighborhood can be taken if unguarded. Outside
+it a rook can take away at most one of the three ranks or three files.
+The checker tries each line, using the minimum successor residual over the
+permitted gaps.
+
+Thus any putative faster win in the interior gives a shorter violation of
+\eqref{low} or reaches the boundary. Lemma~\ref{rules} reduces the matter
+to rank six. The argument works even when $c-a$ is arbitrarily large.
+
+\note{The supplement's \file{LOWER.md} uses this last observation to omit an
+older stopping rule at $c-a=1001$. The same twelve witnesses are used.}
+
+\newpage
+\subsection{The transition at rank six}\label{sec:six}
+Write $e=c-a$. We use two facts about exact ply layers from the supplemental
+notes \emph{Strategies} and \emph{Transfer}, pp.~2--4. For $k\le5$ the
+black king is on an edge and the king gap is at most four. For $k=2q+p\ge6$,
+the relevant locality and resistance estimates are
+\begin{align}
+ n\ge q+a+1,\ n\ge q+10
+ &\ \Longrightarrow\ \text{agreement with the isolated corner},\label{loc}\\
+ f=\min(a+b,c)+b&\le q,\qquad
+ \|W-B\|_\infty\le q-f+7 \quad (a\ge2,\ b<c).\label{res}
+\end{align}
+In the isolated calculation only the bottom and left edges can supply mates.
+Rook coordinates at least $q+8$ are equivalent. The long-layer support puts
+both coordinates of $B$ at most $q-1$ in a suitable corner, and those of $W$
+at most $q+p$. To see the origin of these bounds, follow an optimal line
+down to six plies. The finite seed calculation there puts the two kings
+in $[0,2]^2$ and $[0,3]^2$, respectively. Tracing back $q-3$ Black
+steps and $q+p-3$ White steps gives the stated boxes. Under \eqref{loc}
+the opposite edges are at least $q$ from $B$. After a Black step their
+distances fall by at most one and the half-budget falls by at least one.
+The same comparison therefore applies to each earlier long layer.
+Short mates are compared at their original distance. The seed tests and
+resistance argument appear on PDF pages 152--155 of the collected notes.
+
+\lead{Case $e\ge12$.} All rank-six residuals here are at most ten. Since
+$D(6)=16$, a violation has $q=H-1\le a+24$. Consequently
+$n\ge2a+25\ge q+a+1$ and $n\ge q+10$. By \eqref{loc} we may check the
+isolated layers. For $6\le a\le43$ the largest required $q$ is 67.
+The program \file{six.cpp} compares $q+1-a-16$ with $P$ for each occupied
+rook class. The 19,102 rows contain 18,994,295 rook placements, reduced to
+13,731,468 comparisons. The minimum slack is zero.
+
+For $a>43$ translate the isolated layers, keeping the width $q-a$ fixed.
+The stronger width-$61$ comparison starts at files 42 and 43. Keep files
+$0,\ldots,20$, one interval $21,\ldots,a-20$, individual offsets from
+$a-19$ to $q+7$, and the high class. Ranks from 62 on are equivalent.
+The base comparison inserts one indistinguishable file in the interval.
+For the induction every earlier long successor has width at most the old
+width. A Black step decreases $q$ and reduces $a$ by at most one.
+A White step leaves $a$ fixed. Refining the classes by one step preserves
+blocking and permits a genuine slide even inside a repeated class. This
+gives the same masks after translation. The support and refinement details
+are in \emph{Transfer}, p.~4.
+
+\lead{Case $e\le11$.} Here $a\ge39$. For a nearby white king the same
+violation bound $q-a\le24$ holds. Match the board to side 149 or 150 of
+the same parity by the comparison on the next page. In each matched row
+the reference calculation tests every rook class against $P$.
+For distant $W$, Black can go right, up or diagonally up-right, or take the
+rook. A rook covering all three destinations is capturable. The new file
+distance loses at most one, the rank is six or seven and the gap is at least
+six. The tabulated residual there is at least four, enough for $F$.
+
+\newpage
+\subsection{Comparing two sides near the center}
+For clarity we give the comparison used in the preceding case. Its full
+support argument and the boundary checker are \file{row95.md} and
+\file{row95.cpp}. Compare sides $n$ and $n+2$ for $n\ge95$.
+On the smaller side take $a\ge33$, $0\le b\le30$ and $q-a\le30$.
+Increase both king files, $a$ and the long half-distance $q$ by one. Keep
+the ranks and turn. This preserves $e$, the width and the clipped rank-six
+data in the application above.
+
+Keep the seven rook files nearest each end at fixed edge distances. At
+each end match distances 7 and 8 to distances 7, 8 and 9 on the larger
+board. These are uniform intervals. Shift the intervening files by one and
+identify all ranks from 62 upward. At $a=32$ versus 33 the isolated
+calculation matches 36,449 keys and 146,170 mask runs. For larger $a$,
+\eqref{res} excludes rank 31 within the allowed width. The support
+argument keeps the kings away from inserted files. A slide within a
+uniform interval can still have positive length on either board.
+Earlier long successors again have width at most 30. Induction on the
+smaller ply count therefore identifies the immediate predecessor layer
+and all exclusions by earlier wins in both directions. This justifies
+moving to the reference rows and back.
+
+Here is why the inserted files cannot contain $W$. Use $\delta=0,1$ for
+the two sides. If $W$ is within $8+\delta$ of the left edge, \eqref{res}
+forces $X=a\le45+\delta$ and $b\le12$. Put $r=46+\delta-a\le13$.
+For $r$ replies Black can go right or up, or take the rook. The white king
+remains at least $a-8-\delta-r\ge12$ files away. The new $f$ is at least
+$46+\delta$, since the coordinate sum has reached that value and the
+central file is still farther. By \eqref{res},
+$q\ge r+46+\delta+(a-8-\delta-r)-7=a+31$, a contradiction.
+Reflect for the other end.
+
+\subsection{Paying for the approach from the corner}
+In centered coordinates Black stays in $[-1,1+\ep]^2$, avoiding both rook
+lines. Two estimates have the form $V_0+m+A$. First use
+$m=\max(|W_x|,|W_y|)$ down to $4+\ep$, initializing the boundary from
+\eqref{low}. Next use $m=\min(W_x,W_y)$ in the positive corner down to
+$3+\ep$. Initialize from \eqref{low} and the first estimate when the
+other coordinate is large. The second table can depend on $m\bmod2$.
+
+The rook coordinates are clipped at five. For each allowed $m'$ the
+central test requires $A'\ge A+m-m'-1$. A king step toward the center
+can use up one unit of $m$, leaving the residual unchanged. A rook slide
+can spend one unit of residual. The tests even permit slides ignoring
+blockers. The only exceptional guarded capture outside the box in the
+second estimate has
+\[
+ B=(1+\ep,1+\ep),\quad R=(2+\ep,2+\ep),\quad W=(3+\ep,3+\ep).
+\]
+The replacement $B'=(\ep,\ep)$ passes the comparison with the interior
+table. In-box replies are beyond the white king's reach during this step.
+
+At \eqref{start} the central tables give $A\ge J-\ep$ and $m=c+\ep$.
+Applying Lemma~\ref{rules} first to the interior and then to the two
+central estimates yields
+\begin{equation}\label{black}
+ H\big((N,N),(c-2,c-2),(c,c)\big)\ \ge\ V_0+c+J=T.
+\end{equation}
+\newpage
+\section{White's strategy}\label{sec:white}
+We give the local estimates first. White uses them when the kings meet,
+or when the pursuit reaches an edge. A \emph{sector} is a region with fixed
+coordinate axes in which both $X$ and $Y$ are at least six. We allow an
+interruption near the high edges. A \emph{floor} is a region where one of
+these coordinates is at most five. Costs quoted as nonintegers are rounded
+down at the point of use.
+
+\subsection{Putting an isolated win on the board}
+\begin{lemma}\label{physical}
+Suppose an isolated-corner strategy mates in at most $H$ White moves.
+Let $A$ be the largest current coordinate of either king. The same allowance
+works on the actual board if
+\begin{equation}\label{transfer}
+ N\ \ge\ \max\left(A,\fl{\frac{A+H+1}{2}}\right)+6.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Follow an optimal isolated strategy. After $s$ complete rounds and possibly
+one more White move, each king coordinate is at most $A+s+1$.
+At a node with at least six plies left, long-layer support also bounds it
+by $H-s$. The smaller of these bounds is at most the integer part of their
+average. From the last long node each king has at most three further
+moves. If the root is already short, start this count at $A$.
+
+Thus the kings stay at or below $N-3$ and trial neighbors at or below $N-2$.
+Represent each rook coordinate at least $N-1$ by either $N-1$ or $N$.
+Keep retained coordinates fixed and use the other representative for a
+slide entirely within the high interval. Neither king blocks this interval.
+All lower coordinates, attacks, captures and trial replies agree, including
+the terminal test for mate.
+\end{proof}
+
+\subsection{The sector calculation}
+Put $(g,h)=W-B$. Each included record of \file{sector.bin} promises
+\begin{equation}\label{sector}
+ H\le X+D(Y)+Q.
+\end{equation}
+It keeps $Y\bmod6$, the two king offsets in $[-5,14]$, and rook offsets
+from $-5$ through $16$, saturating above. A separate code denotes absolute
+file zero. For a retained high coordinate the trials at 16 and 17 distinguish
+a possible return to 15. Fresh destinations must allow a genuine slide.
+
+For each selected White action the checker rejects capture and stalemate,
+and verifies the one-move decrease against every reply. A step of $-1$ in
+file could reach $X=5$. A step of $-1$ in rank from residue zero could reach
+$Y=5$. Charge the maximum of the new interior cost and every applicable
+boundary cost, including both at a simultaneous hit. Separate orientations
+are essential because the weights differ. For instance, at $X=5$ and
+$Y\ge66$ the boundary calculation tests $Y=66,\ldots,71$. Increasing
+$Y$ by six raises the translated isolated cost by six but the available
+base by sixteen. A missing rook cost disqualifies that exit. The replay covers 1,024,833
+records and 6,326,147 replies. The boundary costs come from the isolated
+rook masks. We justify the interruptions next.
+
+\newpage
+\subsection{The cost of restarting nearby}\label{sec:price}
+Keep prices in thirds of a move. A price $P$ allows
+$\fl{(3X+8Y+P)/3}$ White moves. A sector record gives the price
+$3Q-(8Y\bmod3)$. For a candidate White action with replies $(i,j)$,
+use the larger of three and
+\begin{equation}\label{price}
+ \max_{(i,j)} \big(3+3i+8j+P_{\rm next}\big).
+\end{equation}
+Reject the action for a missing successor, capture or stalemate.
+For immediate mate a price of three suffices. Retain the smallest certified
+price. This is Lemma~\ref{rules} with the base subtracted. Requiring all
+possible successors of an ambiguous capped coordinate makes the estimate
+uniform.
+
+For an arbitrary rook placement first put both rook coordinates high in at
+most two moves. Use a clear axis, then the remote line. Choose distinct
+destinations for genuine slides. At $B=(0,0)$ a horizontal first slide
+might stalemate if the rook is on rank one and $W$ is on file two at rank
+zero or one. Slide vertically instead, leaving $(0,1)$ free or giving check.
+Transpose for the other exception. For each possible displacement $(s,t)$
+of Black over these moves, charge
+\[
+ 6+3s+8t+P_{\rm local}(g-s,h-t)
+\]
+and take the largest applicable value. Denote this directional price by
+$L(g,h)$, with the board range understood.
+
+\lead{Sides at least 149.} Set both rook offsets at least 21. The local
+calculation in \file{contact149.cpp} caps Black's coordinates at five,
+keeps king offsets through 19 and saturates the rook offsets at 21.
+It starts from the original interior and floor tables and makes 34 passes
+of \eqref{price}. After setup it gives prices at most 191, 310 and 356 for
+gaps through 7, 14 and 16. Including setup, the additional costs above
+$X+\kappa Y$ for initial gaps through 5, 12 and 14 are at most 73, 113 and
+128 moves, respectively.
+
+\lead{Sides 101 through 148.} For $X\le C$, $Y\le C+5$ put both rook
+offsets at least 19. Cap Black's coordinates at six. Keep king offsets
+through 16. Use the sector table for both coordinates capped and isolated
+costs otherwise. Restrict the starting records to $|g|\le5$ for eleven
+passes, add unrestricted starting records and run eleven more. For a floor record
+the union of disjoint exact layers must cover every rook square in the
+class. A missing square rules out the record. Test short mates separately
+through file 22, then use the isolated calculation through file 42 and
+translate thereafter. Thus a
+sector entry with $|g|>5$ can occur at most eleven rounds after setup,
+when $X\le C+13<N-35$. The resulting bounds on $L$ are in thirds.
+\begin{center}\small
+\begin{tabular}{lrrrrr}
+\toprule
+Range of $g$ & $[-5,5]$ & $[-2,2]$ & $[-5,5]$ & $[-5,5]$ & $[-5,5]$\\
+Range of $h$ & $[-5,5]$ & $[-2,2]$ & $[0,5]$ & $[-5,14]$ & $[-14,14]$\\
+\midrule
+Price at most &195&144&165&195&273\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\newpage
+\subsection{Interruptions at a high edge}\label{sec:stop}
+\lead{Sides at least 149.} Stop when either coordinate first reaches
+$M=n-28$. Reflect that axis. The coordinate drops by $2M-N=n-55\ge94$.
+If the other coordinate exceeds $C+2$, reflect both. Relative to the sector
+price, the extra directional price after reflection is at most 282 for file
+alone, 750 for rank alone and 314 for both. The savings in thirds are at least
+$3\cdot94$, $8\cdot94$ and $\min(3\cdot94+8\cdot4,8\cdot94+3\cdot4)$,
+respectively. After setup and local play both coordinates are at most $C+38<M$.
+
+At a floor exit with larger coordinate $a<M$, the isolated cost satisfies
+$H\le a+42$. Use Lemma~\ref{physical}. If it fails, put $a'=N-a$.
+Since $A\le a+14$ and $a'\ge28$, failure implies
+$2a'\le14+(H-a)+11$, hence $H\ge N+a'-25$ and $a'<35$.
+Reflecting the larger coordinate costs at most $a'+5\kappa+106<H$.
+Any new floor after setup and 34 local moves now transfers directly.
+
+\lead{Sides 101 through 148.} Stop at $N-17$. At $Y=N-17$ the
+sector budget through $T$ forces $X\le15$. A rotated pursuit
+(Section~\ref{sec:pursuit}) costs at most $\kappa X+Y+101\le X+D(Y)$
+since $Y-X\ge61$. The same comparison covers $Y\ge N-34$ with $X\le5$.
+For floors with $a\le N-34$ use \eqref{transfer}. At a file floor near
+the high end with $|g|\le5$, failure of \eqref{transfer} implies
+$H\ge N+(N-X)-16$, enough for reflection and a 65-move excess.
+
+For a sector state $p$ let $\delta=N-X$ and $q_p=3Q-(8Y\bmod3)$.
+At $17\le\delta\le35$ with $g\le5$, a sufficient restart test is
+\begin{equation}\label{restart}
+ \max\{L(-g,h),L(-g,-h)-80\}\le3(100-2\delta)+q_p .
+\end{equation}
+Reflect the file and, if $Y>C+5$, the rank. The savings are at least
+$3(100-2\delta)$ and an additional 80 in the latter case.
+
+The program \file{guard101.cpp} propagates excluded intervals
+$17\le\delta\le d(p)$ backwards. A successful restart at the requested
+endpoint discharges the request down to 17. First request 17 everywhere.
+For a step $(i,-1)$ from rank six to five with $g'>5$ put
+$w=\min(42,16+Q-1-i)$. Failure of transfer at $a=X+i$ requires
+$2(N-a)\le11+g'+w$. Request through $\fl{(11+g'+w)/2}+i$.
+For each excluded successor request through $d(p')+i$ until stable.
+There are 482,045 affected records, none with $g\le5$, and the largest
+endpoint is 35. Thus $X<N-35$ or $g\le5$ suffices below the two stops.
+A simultaneous floor and high hit retains the interior budget.
+
+To check the direction of propagation, a step $i$ changes the distance
+to the right edge from $\delta$ to $\delta-i$. If the successor is
+excluded through $d(p')$, the dangerous starting distances therefore
+end at $d(p')+i$. At a fixed point, from an allowed state without a
+restart, no such successor can occur. The initial requests at 17 ensure
+a restart on the first high hit. Below it, there is room for distinct
+fresh rook offsets 17 and 18. This proves closure under all replies.
+
+\newpage
+\subsection{Pursuit from an arbitrary position}\label{sec:pursuit}
+First we need a pursuit that accepts an arbitrary rook square. In coordinates
+$B=(x,y)$, $W=(u,v)$ with $y\le C$, put $h_0=|v-y|$. Let $F=u$ if $u\ge x$
+and $F=N-u$ otherwise. We use
+\begin{equation}\label{rough}
+ H\le\kappa y+\max\{F,\min(C+h_0,x+2h_0)\}+K
+\end{equation}
+with $K=95$ for $n\ge149$ and $K=87$ for $101\le n\le148$.
+
+Stop for a close finish whenever the gap is at most five. Put the rook near
+the edge file farther from $B$, on the adjacent file if necessary to avoid
+$W$'s file. A preliminary slide to a remote rank may be needed.
+Let $y_0$ be Black's rank before the final setup slide. Cut off rank $y_0+1$
+unless occupied by $W$, in which case use $y_0+2$. Approach rank $y_0$
+from below or $y_0+2$ from above. In the exceptional case stay at $y_0+1$.
+Track Black's file by one at each vertical step. Close any remaining file
+gap to three, then descend while tracking.
+
+When Black approaches within eight files of the rook, move the rook to
+the opposite edge, deferring one step if the king is crossing the line.
+Three switches would need at least $c-9+2(N-17)$ steps by Black. The
+allowance of $N+2$ king steps before descent, $C+4$ during descent and
+five setup or switch moves is smaller. Thus at most two switches occur
+and tracking keeps a gap of at most five after a close file approach.
+
+If the files came close during approach, time spent plus Black's nearer
+file distance costs at most $\min(C+h_0,x+2h_0)+14$. Otherwise the king
+keeps moving toward the same end until the files close, giving at most
+$F+10$. After $l$ descending steps Black's rank is at most $y+3-l$.
+The gain $\kappa l$ pays for $2l$ in elapsed moves and file drift.
+Thus $14+3\kappa+73=95$ works, and replacing 73 by 65 gives 87.
+The travel and crossing details are in \file{cutoff149.md} and \file{max101.md}.
+
+\lead{Two initial reductions.} Let $d,m$ be the radii of $B,W$. For
+$n\ge149$ choose $y=c-d$. Since $h_0\le m+d+\ep$ and $F\le c+m+\ep$,
+\eqref{rough} gives $H\le V_0+m-(\kappa-1)d+98$. A possible excess over
+$T$ requires $d\le58$ and $m>c-98$.
+
+For $101\le n\le148$ handle an initial edge distance $y\le5$ first.
+A close stop before arrival from below takes at most $5+y+2$ moves plus
+the close finish. Otherwise $W$ is weakly above $B$ at contact and price
+165 suffices. The total is at most $\fl{N+7+c+8\kappa+55}\le T$.
+This inequality includes $c=50$.
+
+For the rotated use of \eqref{rough} in Section~\ref{sec:stop}, take the
+old $X$ as the new low rank. The old $Y$ or $N-Y$ is the new file, chosen
+so that White is ahead. The king offsets give $F\le Y+14$ and
+$C+h_0\le Y+14$. Thus the constant becomes $87+14=101$.
+At the limiting separation $Y-X=61$, the available gain
+$(\kappa-1)(Y-X)$ is $101+2/3$. This also pays for rounding the rank
+cost down.
+
+\newpage
+\subsection{Meeting Black at the center}
+On the remaining starts, put one rook coordinate on an edge opposite the
+white king, using a clear axis and omitting an unnecessary slide. While
+$d\le4$ and $m>7$, move the king one step toward the central square in each
+coordinate outside it. The radius drops by one, the rook stays remote and
+the kings stay separated. For $d\le4$ and $m\le6$, \file{smallcenter.py}
+gives a bound $V_0+9$. For $d\le4$ at $m=7$, at most $1+c-7$ moves have
+elapsed. The precise remaining allowance is
+\[
+ T-(1+c-7)=V_0+6+J.
+\]
+
+The \file{arrive} family of checkers tests this allowance. It stores
+individual rook coordinates near the center, intervals for remote squares
+and separate codes for actual edges. An action either decreases the
+allowance on every reply or leads to a verified exit. For an interval,
+the blocking order is constant and the test covers the possible successor
+classes. The even-side tests include 44,100 legal entrance records per
+residue. On $c\bmod6\in\{0,2,5\}$ the stronger \file{arriveplus} test
+removes the last extra move.
+
+This last test also admits a strategy using the nearer file distance $X$
+after reflection. Its internal values lie between zero and 22, and
+$c-10\le X\le c$. If its initial rank is $Y_0\le c+8$, the decreasing
+budget gives $D(Y)\le D(Y_0)+32$ and $Y\le Y_0+13$. Thus there is room
+for the high rook destinations. Its low exit uses the rank-six comparison.
+Its ordinary sector exits have file at most $c+12$ and rank at most $c+22$,
+inside the ranges of Section~\ref{sec:stop}.
+
+\subsection{Setting a barrier when Black leaves}
+If $d$ is already at least five after setup or reaches five during the
+approach, orient the rank toward that edge. Put the rook on an edge file
+different from $W$'s, spending at most one further move. Just before the
+rank cut write $y_0=c-d_0$ for Black's rank. We have $4\le d_0\le60$
+on the larger sides and $4\le d_0\le c-4$ on sides 101 through 148.
+Use rook rank $b+1$, where $b=y_0$ unless $W$ occupies rank $y_0+1$,
+in which case take $b=y_0+1$.
+
+Here the target differs from the preliminary pursuit. Approach $b+2$ from
+above or $b-1$ from below, staying at $b$ if already there. Write the
+target as $b+L$. At each step move the file one closer to the central
+interval if needed. Before Black comes too close to the rook, switch the
+rook along its clear rank when the file distance drops to two or less.
+Only one switch is needed. In the shorter range at most $N-6$ approach
+steps are available and a second switch would require a traverse of
+$N-4$. In the larger range a first switch takes at least $c-63$ steps,
+leaving at most 123, again too few for a second.
+
+During this approach the barrier rank stays clear. Away from rank zero,
+when the file gap is at least two, Black can step down in its file.
+For a smaller file gap the ranks differ by at least two, so a sideways
+step works. At rank zero a vertical step is available in the first case
+because the barrier is well above it. The switch keeps the rook remote
+from these replies. These observations exclude a stalemate during the
+approach.
+
+\newpage
+\subsection{The final approach and the time account}\label{sec:end}
+A proposed step from below that would touch $B$ must stop early. If $v$ is
+the current white rank, put $b'=v+2\le b$ and lower the barrier to $b'+1$
+if necessary. When the files coincide, nonadjacency forces $Y=b'$.
+Sliding the rook to the other edge now forces a file change. Orient with
+$W$ on the right. The exit check uses file gap $1\le G\le3$ and rank
+offset $-2\le h\le1$. Near an edge use the direct close finish before
+lowering. On sides 101 through 148 the gap is then at most two. If the
+nearer file is at most seven, transposition costs at most $c+7\kappa+48
+\le D(c)-8$. For rank at most seven the untransposed bound suffices.
+
+On regular arrival put $W$ weakly to the right, choosing the rook on the
+right in a tie. Swing the rook there if necessary. Walk left along the
+target rank until $G=W_x-X\le12$ for $n\ge149$ or $G\le5$ otherwise.
+Each step pays for itself by reducing $W_x$. After $l$ further downward
+steps the remaining allowance is at least
+\begin{equation}\label{remaining}
+ X+G+D(b)+C_L-2l,\qquad (C_{-1},C_0,C_2)=(0,1,4).
+\end{equation}
+The tightest case is $L=2$. The preliminary move, two setup moves, safety
+slide, orientation change, four terminal moves and $d_0-2$ extra approach
+steps cost $d_0+7$, with at most two more on even sides. Thus we require
+\[
+ d_0+7+2\ep\le D(c)-D(c-d_0)+J.
+\]
+The three targets and early stop are checked for $4\le d_0\le12$.
+Increasing $d_0$ by six saves sixteen at a cost of six.
+
+While $h=W_y-Y\ge6$, descend, going right for $G=0$ unless at the right
+edge, straight for $G=1$ and left otherwise. This preserves the gap range.
+Here $j=b-Y=l+h-L\ge4$, so the rook is safe even during a crossing.
+If a first crossing in the shorter range has $X\ge N-1$, reflect and use
+the close finish. At $l=160$ with $h\ge6$ in the larger range the pursuit
+cost $X+\kappa Y+2h+95$ fits \eqref{remaining}. Otherwise at $h\le5$ the
+interior exit test is $Q-G+D(Y)-D(b)+2l\le C_L$. It suffices to
+test $j\le20$. For larger $j$, decreasing $j,b,l$ by six with $Y,h$ fixed
+keeps the high rook offset saturated and increases the left side by four.
+High files use reflection.
+At a low edge the unused allowance above $\max(X,Y)$ is at least
+$\fl{2c/3}+d_0-11$. This is at least 26 in the shorter range, where
+1,300,208 terminal records give excess at most 25, and at least 42 in the
+larger range, where the isolated floor bound suffices.
+
+\lead{Conclusion of the proposed proof.} Induct simultaneously on the
+remaining integer allowance. An interruption follows play, a close restart
+uses genuine setup moves, and a transferred isolated win needs no restart.
+The case checks therefore give $H\le T$ on every legal White start.
+In particular \eqref{black} is finite and attains $T$. Together with
+Proposition~\ref{finite} this gives Claim~\ref{cl:main}, subject to the
+written reductions and the companion calculations.
+\newpage
+\section{Unconditional results in Lean 4}\label{sec:lean}
+The formal project starts with the definition of $a$ in
+\file{KRK/Published.lean}. The bridge to the executable game is proved in
+\file{KRK/Bridge.lean}. All theorem names below are in the namespace
+\code{KRK}. No hypothesis from the proposed proof of Claim~\ref{cl:main}
+is used in this section.
+
+\begin{prop}[Formal bounds, \code{Eleven.bounds}]\label{bounds}
+For $n\ge25$, let $r=n\bmod6$ and
+$S=\{25,26,27,30,31,32,33,36,37,42,43\}$. Then
+\[
+ T(n)-\lambda(n)\le a(n)\le U(n),
+\]
+where the cases for $\lambda$ are taken in order,
+\[
+ \lambda(n)=\begin{cases}
+ 0& n\in S,\\
+ 1& n=28,29,\\
+ 4& r\le1\ \text{otherwise},\\
+ 5&\text{otherwise},
+ \end{cases}\qquad
+ U(n)=\begin{cases}
+ \fl{5n/2}+4&n\le53,\\
+ \fl{\dfrac{7n+25+2(n\bmod2)}{3}}+(58-n)_+ &n\ge54 .
+ \end{cases}
+\]
+and $x_+=\max(0,x)$.
+\end{prop}
+
+The witness in \code{Eleven.witness} uses $s=\fl{n/2}$,
+$W=(N,N)$, $R=(s-2,s-2)$ and $B=(z,z)$. Take $z=s$ when $n=25$
+or $n-2-s$ is even and $z=s-1$ otherwise. The choice can differ from
+\eqref{start}. For the upper bound, \code{FleetMiddleTop.by_depth} proves
+a win within $k$ if $k$ plus the white king's distance to its nearest
+edge reaches $U(n)$. At $n\ge58$ the interval contains 17 integers
+for $r=2,3$ and 16 for the remaining residues. In particular its width
+is bounded independently of the board size.
+
+\begin{cor}[Bounded error and limiting slope]\label{limit}
+For $n\ge25$ one has $T(n)-5\le a(n)\le T(n)+15$ and
+$-23\le 3a(n)-7n\le38$. For $n\ge58$,
+\[
+ -23\le 3a(n)-7n\le27,\qquad
+ \left|\frac{a(n)}n-\frac73\right|\le\frac9n .
+\]
+In particular $\displaystyle\lim_{n\to\infty}a(n)/n=7/3$.
+\end{cor}
+\begin{proof}
+In residue order from zero, $3T(n)-7n$ takes the values
+$-9,-7,-8,-6,-7,-5$. Subtracting $3\lambda$ gives the stated lower
+estimate. For $n\le53$, $3U-7n\le n/2+12<39$. On sides 54 through
+57 the excesses are $36,35,31,30$, then at most 27. The same substitution
+gives $U-T\le15$. Divide by $3n$. For any integer $k>0$, the error is
+less than $1/k$ once $n\ge\max(58,9k+1)$.
+\end{proof}
+
+\note{The file \file{Preprint.lean} proves the integer bounds.
+The theorems \code{ratio_rate} and \code{ratio_convergence} give the error
+estimate with denominators cleared. The real limit follows by the
+elementary $1/k$ criterion.}
+
+\newpage
+\section{What remains for the exact formula}\label{sec:formal}
+A search bound and an exact computation play different roles. For example,
+on side 101 the formal interval is $[229,244]$. The full-board search
+in Section~\ref{sec:search} gives 234. On side 25 the formal lower
+endpoint is already 56, but the formal upper endpoint is still 66.
+
+\begin{center}\small
+\begin{tabular}{rrrrr}
+\toprule
+Side & Proved lower & $T(n)$ & Proved upper & Full search\\
+\midrule
+25&56&56&66&56\\
+28&62&63&74&63\\
+43&98&98&111&98\\
+52&114&119&134&119\\
+58&128&133&143&133\\
+101&229&234&244&234\\
+1,000&2,326&2,331&2,341&\textit{not run}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The theorem \code{Eleven.from_checks} proves that four Boolean equalities
+suffice for the exact integer formula on every side. Their inputs are
+independent of the side quantified in the conclusion. The four equalities
+are open in this release.
+
+\lead{1. Small boards.} \code{Eleven.small} requires 76 upper tests at
+$T(n)$ on sides 25 through 100 and 65 failures to win uniformly by
+$T(n)-1$. The eleven other lower bounds are proved.
+Theorems \code{Ten.probe_iff} and \code{Ten.reduced_eq} justify reducing
+the search by depth and symmetry.
+
+\lead{2. Black's defense.} \code{Ten.bytes files edge} verifies a common
+defense for $n\ge101$. The opening and rank-six comparisons have proofs.
+The remaining interior test has 231,456,400 candidate pairs before filtering
+by legality. The edge calculation leaves 1,020 cases in its lower rows.
+
+\lead{3 and 4. White's exits.} \code{Shore.evenCheck A} and
+\code{Shore.oddCheck B} need strategies on model sides 100 and 101.
+The even model also accepts costs from the rank-six boundary of the
+central strategy. Lean checks the local play on a $58\times58$ model
+that reflects at the center. A corner strategy must cover each required
+entry and every successor demanded by a legal reply.
+
+The theorem \code{Shore.possible_of_reached} lets the checker discard
+ordinary requests with no compatible incoming Black move. For instance,
+a drop to rank five must come from rank six. A clipped rook symbol may
+have several preimages, so the test must try all of them. The companion
+script counts each remaining triple once, keeping the tighter deadline
+if both orientations occur.
+
+The enumeration leaves 76,084,398 even and 77,208,655 odd
+entry requests after predecessor and geometric tests. These are starting
+requirements, before following replies. Numerical costs for many individual
+entries do not supply a compatible strategy. A failure to find one in these
+models would leave the original conjecture undecided. The four hypotheses
+also cannot be discharged by importing the C++ logs from the proposed proof.
+
+\newpage
+\section{Verification and sources}\label{sec:review}
+The electronic supplement contains the manuscript source, the table of
+maximum distances, the detailed proof notes, the original calculations
+and the Lean source. The following division of labor is important when
+reviewing the argument.
+
+\lead{Full searches.} The worksheet \file{maxima.csv} and its checker use
+the archived layers, including their first zero. The second solver was
+rerun on sides 3 through 27. The side-101 run reproduced both the layer
+file and the witness log byte for byte. This large run shares move logic
+with the earlier main search.
+
+\lead{Mathematical proof.} The index in \file{proof/README.md} identifies
+the supporting lemmas for Sections~\ref{sec:geometry}--\ref{sec:end}.
+The targeted replay rebuilt the isolated table through half-distance
+118, checked the comparison at files 32 and 33, reran the four programs
+for sides 101 through 148, and checked the local, boundary, central and
+sector comparisons. Other calculations are supplied with their archived
+replay instructions. In particular a reader should check that each
+compressed class covers every legal representative, that reflections are
+available at the stated costs and that a change of strategy cannot spend
+the same move twice.
+
+\lead{Formal proof.} Version 11 uses Lean 4.33.1 and the Mathlib revision
+in its manifest. Its staged verification retained 785 unchanged modules
+and compiled 75 new or updated modules. The project audit covered 355,690
+theorem declarations across 860 modules. The accompanying logs document
+kernel replay. The separate corollaries in \file{Preprint.lean} were
+checked against these imports. The axiom reports list only propositional
+extensionality, classical choice and quotient soundness.
+
+\lead{Credits and disclosure.} The Lean problem statement credits Sudharsan
+Rajendiran. The earlier reduction by \texttt{mbilenko03} separates the
+extremal witness from the universal upper bound \cite{lts}. OpenAI ChatGPT
+and Codex were used extensively in developing the proposed arguments,
+writing and running the search and verification programs, constructing
+Lean proofs and drafting this manuscript. The work is offered for
+independent review. No claim of priority is made.
+
+\begingroup
+\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{3pt}
+\bibitem{oeis}
+V. Kot\v{e}\v{s}ovec, \emph{Longest checkmate in king and rook versus king
+endgame on an $n\times n$ chessboard}, The On-Line Encyclopedia of Integer
+Sequences, \href{https://oeis.org/A225552}{A225552} (2013).
+\bibitem{krk}
+P. Jani\v{c}i\'c, F. Mari\'c and M. Malikovi\'c,
+\emph{Computer-Assisted Proving of Combinatorial Conjectures Over Finite
+Domains: A Case Study of a Chess Conjecture}, Logical Methods in Computer
+Science \textbf{15}(1), article 34 (2019).
+\href{https://lmcs.episciences.org/5328/}{Journal record}.
+\bibitem{lts}
+Left to Solve, \href{https://lefttosolve.com/p/oeis-a225552}{problem
+A225552} and \href{https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a225552.lean}{published Lean statement}.
+The definition block is reproduced in the formal supplement.
+\end{thebibliography}
+\endgroup
+\end{document}
