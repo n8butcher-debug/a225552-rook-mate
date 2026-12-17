@@ -1,41 +1,29 @@
 # The longest mate with king and rook against king on a square board
 
-**Nathan Butcher** · Preprint v1 · 16 December 2026
+**Nathan Butcher · Version 2 · 17 December 2026**
 
-[Read the paper](A225552_Preprint.pdf) · [Download the complete supplement](https://github.com/n8butcher-debug/a225552-rook-mate/releases/download/v1.0/A225552_Supplement.zip) · [View the search results](maxima.csv)
+[Read the six-page paper](A225552.pdf) · [Download the full Lean proof](https://github.com/n8butcher-debug/a225552-rook-mate/releases/download/v2.0/A225552_Lean_v2.zip) · [Replay instructions](VERIFY.md)
 
-How long can the lone king survive if White has a king and rook and moves first? For each board size, let $a(n)$ be the maximum, over winning legal starts, of the number of White moves needed to force checkmate against best defense. [OEIS A225552](https://oeis.org/A225552) gives the following conjecture for $n \ge 25$.
+White has a king and rook, Black has a lone king, and White moves first. How long can Black delay mate? For every square board of side $n \ge 25$, every legal start in the formal model is won. The greatest number of White moves needed against best defense is
 
 $$
-a(n)=2n-3+\left\lfloor\frac{n+1}{2}\right\rfloor-\left\lfloor\frac n6\right\rfloor.
+a(n) = 2n-3+\left\lfloor\frac{n+1}{2}\right\rfloor-\left\lfloor\frac{n}{6}\right\rfloor .
 $$
 
-The paper presents a **proposed computer-assisted proof**. It is open for independent review. The exact formula for all board sizes still has four unproved checks in Lean.
+This is the formula in [OEIS A225552](https://oeis.org/A225552). Adding six squares to the side length adds exactly fourteen moves to the maximum. The paper gives a diagonal position attaining the bound for every side in the range.
 
-## Results
+## What changed in v2
 
-- The full-board searches agree with the conjecture for all 77 sizes from 25 through 101. On the 101 by 101 board the longest win takes 234 White moves. On side 24, just outside the conjectured range, the maximum is 54 moves and the expression gives 53.
-- The large-board argument combines a central defense with an attacking strategy and finite tables. Sections 4 through 6 explain how the argument transfers between board sizes. The supplement contains the detailed case analyses.
-- Independently of the exact formula, Lean proves $-23 \le 3a(n)-7n \le 27$ for $n \ge 58$. This bounds the error in $a(n)/n$ by $9/n$ and gives the limiting slope $7/3$.
+The four outstanding checks described in the first preprint have been resolved in the Lean development. The proof covers sides 25 through 57 with [finite certificates](boards.csv), then uses a uniform argument from side 58 onward. [Submission.lean](Submission.lean) exposes the formula, the two R1 propositions, a win from every legal start and the explicit maximizing position.
 
-## Reproduce the calculations
+Lean 4.33.1 checked the 3,189 project modules in stages, reusing previously verified objects. The [verification record](A225552_Verification_29.txt) describes the build and the fresh pilot tests. The [five additional checks](Submission.log) report only `propext`, `Classical.choice` and `Quot.sound`. A full independent replay is still needed. Reports from reviewers are welcome.
 
-Download the PDF and the supplement into the same directory as [SHA256SUMS](SHA256SUMS). With GNU coreutils, unzip and Python 3.10 or later, run
+The [v2 release](https://github.com/n8butcher-debug/a225552-rook-mate/releases/tag/v2.0) includes the complete proof, preprint and replay scripts. Download the two named files listed in [SHA256SUMS.v2](SHA256SUMS.v2) to verify them together with `sha256sum -c SHA256SUMS.v2`. The [paper source](A225552.tex) includes the diagram.
 
-~~~sh
-sha256sum -c SHA256SUMS
-unzip -q A225552_Supplement.zip
-cd A225552_Supplement
-sha256sum --quiet -c SHA256SUMS
-python3 check_maxima.py
-~~~
+## Earlier work and credits
 
-The short check reads stored layers. The supplement's README also gives commands for rerunning the solvers, checking the strategy tables and building the Lean 4.33.1 project. The full Lean project is inside the supplement. [Preprint.lean](Preprint.lean) contains the additional corollaries and imports that project. The [LaTeX source](A225552_Preprint.tex) includes the figure and bibliography.
+The [first preprint](A225552_Preprint.pdf), [original supplement](https://github.com/n8butcher-debug/a225552-rook-mate/releases/download/v1.0/A225552_Supplement.zip), [search results](maxima.csv) and [v1 instructions](https://github.com/n8butcher-debug/a225552-rook-mate/blob/af7d82d91900b4b96dee6548dbd816673cf81a6b/README.md) remain available. The formal status described in v1 is historical.
 
-For the formal proof status, see sections 7 and 8 of the paper. Reviews of the rank-six comparison, the high-edge restarts and the transfer from isolated positions to physical boards are particularly welcome.
+The [original formal statement](https://lefttosolve.com/p/oeis-a225552) credits Sudharsan Rajendiran. See also [the R1 reduction](https://github.com/lefttosolve2/open-math-agents/pull/191325) by @mbilenko03, [H1](https://github.com/lefttosolve2/open-math-agents/pull/293939) by @felayerlatos, and [the separate H2 submission](https://github.com/lefttosolve2/open-math-agents/pull/304757) by @mbilenko03. This project makes no priority claim.
 
-## Credits and license
-
-Nathan Butcher directed the project and set the goal of checking the proposed exact formula in Lean. OpenAI ChatGPT and Codex were used extensively in developing the mathematical arguments, writing and running verification programs, constructing Lean proofs and drafting the paper. The [Left to Solve problem page](https://lefttosolve.com/p/oeis-a225552) credits the original Lean statement and earlier reduction.
-
-The author's original contributions are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Third-party material retains its existing terms.
+Nathan Butcher directed the project. OpenAI's ChatGPT and Codex generated and revised the Lean proofs, certificate code and exposition. The author's original contributions are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Third-party material retains its existing terms.

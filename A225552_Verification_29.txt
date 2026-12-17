@@ -1,0 +1,73 @@
+A225552   |   Lean verification   |   29
+
+Lean (version 4.33.1, x86_64-unknown-linux-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+Checked incrementally from source, including previously checked public Lean objects.
+Final assembly used -j1 -s65536 -DwarningAsError=true and public module imports.
+The game definitions in KRK/Published.lean match the body from checkpoint 28.
+3189 Lean modules in the final import graph. Side 8 is a separate test.
+357 printed axiom checks. Only propext, Classical.choice and Quot.sound occurred.
+No local sorry, admit, native_decide, or new axiom in the checked sources.
+33 finite upper bounds with 7,827 Black king representatives checked in order.
+A fresh pilot checked upper bounds 16 for side 8 and 56 for side 25.
+The negative control with 15 on side 8 failed the kernel type check at the coverage step.
+
+Lower29.lean
+'KRK.Thirteen.large' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.Thirteen.lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a225552.lower_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+Linked25.lean
+'KRK.TwentyFive.tail_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyFive.tail_formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyFive.tail_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyFive.all_six' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyFive.only_twelve' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyFive.upper_checks' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+Joined25.lean
+'KRK.TwentyFive.exact_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyFive.complete_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+FortySix.lean
+'KRK.TwentySix.at46' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+FortySeven.lean
+'KRK.TwentySix.at47' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+Joined26.lean
+'KRK.TwentySix.exact_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentySix.step6' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentySix.complete_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentySix.remaining' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+Joined28.lean
+'KRK.TwentyEight.last_four' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyEight.last_ten' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyEight.new_cases' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyEight.entries' does not depend on any axioms
+'KRK.TwentyEight.of_reduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyEight.of_reduction_by_steps' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyEight.all_sides' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KRK.TwentyEight.step6' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+Complete28.lean
+'OMA.S_oeis_a225552.formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+A225552.lean
+'OMA.S_oeis_a225552.formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a225552.exact_from_25' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a225552.a225552' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a225552.six_more' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checked 878764 exported theorem and interface declarations from 3188 imported project modules.
+Axiom set [Quot.sound, Classical.choice, propext]
+
+SHA-256 of checked archive
+a6a45e1704bca70865c096cfee889e9f9d4f0d6426ddeda91480b7799ae9ace5  Rook_Proof_29.zip
+
+Checks performed after extraction
+The SHA-256 manifest was verified in a new directory. Eight final modules were
+rebuilt using 3,181 previously verified project modules. The fresh compiler logs
+for these eight files matched the original logs byte for byte. A separate clean
+build from the extracted archive checked sides 8 and 25, including the negative
+control on side 8. This was an incremental verification of the complete proof.
+A second fully clean build of all 3,189 modules has not been run.

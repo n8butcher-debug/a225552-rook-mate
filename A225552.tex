@@ -1,0 +1,226 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,microtype}
+\usepackage[letterpaper,top=1.01in,bottom=1.04in,left=1.04in,right=1.04in,headheight=15pt,headsep=17pt,footskip=29pt]{geometry}
+\usepackage{fancyhdr,xcolor,tikz}
+\usepackage{hyperref}
+\definecolor{ink}{HTML}{192C3B}
+\definecolor{sea}{HTML}{00695F}
+\definecolor{quiet}{HTML}{485F6A}
+\definecolor{pale}{HTML}{E6F2EF}
+\hypersetup{colorlinks=true,urlcolor=sea,linkcolor=sea,pdftitle={The longest forced mate with king and rook against king on a square board},pdfauthor={Nathan Butcher},pdfsubject={A computer-assisted proof of OEIS A225552 in Lean 4}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{quiet}NATHAN BUTCHER}
+\fancyhead[R]{\sffamily\small\color{sea}OEIS A225552\quad /\quad FORMAL PROOF}
+\renewcommand{\headrulewidth}{0.35pt}
+\fancyfoot[L]{\sffamily\footnotesize\color{quiet}Preprint\quad\textbar\quad 17 December 2026}
+\fancyfoot[R]{\sffamily\small\color{quiet}\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5.3pt plus 0.6pt minus 0.4pt}
+\linespread{1.035}
+\newcommand{\titleline}[2]{\pdfbookmark[1]{#2}{sec#1}\noindent{\color{sea}\sffamily\bfseries\large #1}\quad{\sffamily\bfseries\LARGE\color{ink}#2}\par\vspace{4pt}}
+\newcommand{\sub}[1]{\par\vspace{5pt}{\sffamily\bfseries\large\color{sea}#1}\par\nobreak}
+\newcommand{\code}[1]{{\small\texttt{\detokenize{#1}}}}
+\newcommand{\fl}[1]{\left\lfloor #1\right\rfloor}
+\newcommand{\ce}[1]{\left\lceil #1\right\rceil}
+\newcommand{\proofref}[1]{\par\vfill{\color{sea}\hrule height .45pt}\vspace{4pt}{\small\color{quiet}\textsf{Lean.}\enspace #1\par}}
+\newcommand{\ulinehead}[1]{{\sffamily\bfseries\color{sea}#1}}
+\newcommand{\refitem}[2]{\par\noindent\hangindent=1.65em\hangafter=1\makebox[1.65em][l]{\color{sea}[#1]}#2}
+\begin{document}
+\color{ink}\raggedbottom
+\pdfbookmark[1]{Result}{result}
+{\sffamily\bfseries\fontsize{23}{27}\selectfont The longest forced mate with king and\\rook against king on a square board\par}
+\vspace{3pt}
+{\large Nathan Butcher}\hfill{\sffamily\small\color{quiet}17 December 2026}\par
+\vspace{6pt}
+\textbf{Abstract.} How long can the lone king delay checkmate when White has a king and a rook and moves first? We prove the formula conjectured in OEIS A225552 [1] for every square board of side at least 25. An explicit diagonal placement attains the maximum. The upper bound uses finite certificates through side 57 and a uniform strategy from side 58 onward. The lower bound uses a finite description of Black's defense in terms of distances from the edge, diagonal and center. The accompanying Lean 4 development contains the full proof. This note describes its main arguments and gives a worked branch of the strategy.
+
+\sub{1\quad The result}
+The board [2] consists of the squares $\{0,\ldots,n-1\}^2$. Write $P=(w,q,b)$ for the white king, white rook and black king. At a legal start the squares are distinct, the kings are nonadjacent, and Black is outside check. White moves first. A position has distance $k$ if $k$ is the least number of White moves sufficient to force mate. Write $a(n)$ for the supremum of these distances over legal won starts.
+
+\textbf{Theorem 1.} For $n\ge25$, every legal start is won and the largest distance is
+\[
+ \boxed{\displaystyle a(n)=T(n):=2n-3+\fl{\frac{n+1}{2}}-\fl{\frac n6}.}
+\]
+To give a maximizing position, put $m=\lfloor n/2\rfloor$, $e=n-1$, and $r=m-2$. Define
+\[
+ c=\begin{cases}
+ m & \text{if } n=25\text{ or }n-2-m\text{ is even},\\
+ m-1 & \text{otherwise}.
+ \end{cases}
+ \qquad P_n=\big((e,e),(r,r),(c,c)\big).
+\]
+White needs exactly $T(n)$ moves from $P_n$ against best defense. For example, on the $25\times25$ board, the three squares are $(24,24)$, $(10,10)$ and $(12,12)$. The distance is 56.
+
+\textbf{Corollary.} For $n\ge25$, $a(n+6)=a(n)+14$. Increasing $n$ by six adds $12+3-1$ to the three variable terms. Equivalently, for $6t+j\ge25$,
+\begin{center}\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{.85\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule $j$ & 0 & 1 & 2 & 3 & 4 & 5\\
+\midrule $a(6t+j)-14t$ & $-3$ & 0 & 2 & 5 & 7 & 10\\
+\bottomrule\end{tabular*}\end{center}
+\proofref{The statement uses the game defined in \code{KRK/Published.lean}. The review file \code{Submission.lean} gives the formula, the uniform bound for every legal start and the explicit witness.}
+\newpage
+\titleline{2}{What an upper-bound certificate proves}
+Write $W_k(P)$ for a forced mate within $k$ White moves. By definition $W_0$ is false. To prove $W_{k+1}$, White must have a legal move after which Black is in check or has a legal reply. Every legal reply must leave the rook on the board and lead to a position satisfying $W_k$. Thus checkmate succeeds immediately, stalemate fails, and any available capture of the rook defeats the proposed White move. No repetition or move-count draw rule enters this recurrence.
+
+\sub{From distances to two propositions}
+The predicate $W_k$ is monotone in $k$, by induction on its defining recursion. Let $S_k$ be the set of legal starts satisfying $W_k$. A new distance $k>0$ is attained precisely when $S_k\setminus S_{k-1}$ is nonempty. For a proposed maximum $K>0$ the two conditions are
+\begin{align*}
+ &\exists P\in S_K,\quad P\notin S_{K-1}, \tag{H1}\\
+ &\forall j\ge0,\quad S_j\subseteq S_K. \tag{H2}
+\end{align*}
+These are the two steps of the reduction on Left to Solve [3]. The finite set of starts has at most $n^6$ elements. If a distance $j+1>1$ occurs, take a winning first move at that distance. At least one Black reply must have distance exactly $j$, since otherwise the same White move would win one move sooner. This gives every positive distance below the maximum and bounds it by $n^6$. Consequently the supremum used in the statement agrees with the finite maximum, including the empty case with value zero.
+
+\sub{The finite sides, $25\le n\le57$}
+Fix $K=T(n)$. At each black square the certificate supplies integer labels $X$ for positions before White moves and $Y$ for positions after White moves. A generator proposes the numbers. The proof checks three properties.
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+\item Every legal start has $X\le K$.
+\item For each relevant position with $X\le K$, White can make a legal move with $Y<X$. The chosen move avoids stalemate.
+\item Every legal reply leads to a position with $X'\le Y$. The checked invariant also excludes a capture of the rook at the resulting budget.
+\end{enumerate}
+If $X\le k$, then after a complete turn $X'\le k-1$. Induct simultaneously over the black squares on $k$. No strictly smaller nonnegative label exists at zero. At a positive budget the preceding inequalities give exactly the recursive obligations of $W_k$.
+
+Reflections and transposition put Black in $0\le x\le y\le\lfloor(n-1)/2\rfloor$. With $s=\lceil n/2\rceil$ there are $s(s+1)/2$ such squares. Summing over these 33 sides gives 7,827 representatives. Each stands for a check over the relevant placements of both white pieces.
+\proofref{See \code{KRK/Retrograde.lean}, \code{KRK/Finite.lean} and \code{KRK/Bridge.lean} for the maximum. The label checks are in \code{KRK/Prices.lean}, \code{KRK/Lines.lean} and \code{KRK/Induction.lean}.}
+\newpage
+\titleline{3}{How Black delays mate}
+The diagonal position $P_n$ gives the lower bound. A preliminary strategy for White already guarantees a win in a larger budget at every legal start. This matters because a position from which White could never win would contribute no finite distance. The defense proves that every winning budget for $P_n$ is at least $T(n)$.
+
+\sub{Entering the defense}
+Sides 25 through 57 have separate certificates, including the special placement at 25. For $n\ge58$, put $m=\lfloor n/2\rfloor$ and $D=n-1-m$. While White approaches, Black can stay in the four squares $\{m-1,m\}^2$ against any winning line. With $t$ opening turns left, Black prefers coordinate $m-(t\bmod2)$ on each axis, switching to the other coordinate if the rook occupies that file or rank. Initially $t=D-1$, which explains the parity in $P_n$.
+
+At $t=0$, at least one black coordinate equals $m$ because the rook is outside the box. Only three values of $(m,m)-b$ need entry tests, namely $(0,0)$, $(0,1)$ and $(1,0)$. After the next White move the tests force at least $h=T(n)-D$ further moves. Counting the opening gives $(D-1)+1+h=T(n)$.
+
+\sub{A finite description on arbitrarily large boards}
+Put $C=\lfloor(n-1)/2\rfloor$ and normalize Black to $0\le x\le y\le C$. The nonnegative distances $x$, $d=y-x$ and $g=C-y$ sum to $C$. The key of a table entry is
+\[
+ (\rho(x),\min(d,8),\min(g,7)),\qquad
+ \rho(x)=\begin{cases}x&x<9,\\9+((x-9)\bmod 6)&x\ge9.\end{cases}
+\]
+For the transition check a finer description distinguishes the threshold cases. It uses cutoff 10 in the definition of $\rho$ and caps $d,g$ at 10 and 8. This prevents a one-square move from losing information as it crosses a threshold. For example, $x=9$ and $x=15$ have the same key, but their predecessors $8$ and $14$ do not. The finer description distinguishes both possibilities.
+
+A row contains a correction $r$ and a bit mask. Four coordinates of White's pieces relative to Black, each clipped to $[-4,4]$, select one of $9^4$ bits. A zero bit certifies a lower bound on the remaining budget after White's move. The proof checks the implication for every actual position represented by that bit.
+
+\sub{Why a cycle is harmless}
+At depth $h$ a row applies when $3h\le 8x+3y+r$. For a normalized Black step with coordinate changes $(i,j)$, subtraction gives
+\[
+ 3(h-1)\le 8(x+i)+3(y+j)+(r-3-8i-3j).
+\]
+The transition checks use the new correction, raised to $-48$ if smaller. The proof verifies all rows simultaneously by induction on $h$. At zero the lower bound is immediate. Each step uses a terminal estimate or rows valid at the preceding depth. A row may therefore refer back to its own key. The odd and even tables contain 6,173 and 6,191 rows, respectively.
+\proofref{See \code{KRK/LakeRule.lean} and \code{KRK/PeriodBook.lean} for masks and induction. For the opening see \code{KRK/LakeLow.lean} and \code{Fast/ThirteenLower.lean}.}
+\newpage
+\titleline{4}{White's strategy on large boards}
+From side 58 onward the proof works with coordinates and inequalities. Board size stays a variable. The objective is to reduce the number of positions that require a sharp estimate. In most positions a simpler strategy already wins within the available time.
+
+\sub{Bringing the white king to the center}
+Reflect the board and exchange axes as needed. In the resulting coordinates, put $m=\lfloor n/2\rfloor$, $s=\lfloor(n-1)/2\rfloor-10$ and
+\[
+ B=2n+6-\fl{n/6}=T(n)-(s+2).
+\]
+White aims to place the king at $(s,s)$ and the rook on the last file. If Black moves far enough away during the approach, a rook barrier gives a sufficient bound directly. The reduction proves that it suffices to check a restricted set of black squares near the center with rook at $(n-1,m)$ or $(n-1,n-1)$ and $B$ moves left. The allowance $s+2$ covers the approach and rook placement.
+
+For example, a local estimate used in the strategy has the form
+$F(x,y,L)=\lfloor(3x+8y+L)/3\rfloor$, where $L$ depends on the configuration. If a move and reply change the coordinates by $(i,j)$ and the correction to $L'$, then
+\[
+ 3+3i+8j+L'\le L
+ \quad\Longrightarrow\quad 1+F(x+i,y+j,L')\le F(x,y,L).
+\]
+The proof checks such inequalities for every allowed reply. The floor keeps the fractional part of the estimate available when several moves are combined.
+
+\sub{Which central positions still matter?}
+On sides 58 and 59, the last checks cover 25 and 9 positions, respectively, with budgets 113 and 115. For $n\ge60$ the corresponding reduction uses two families, in the order white king, rook, black king.
+\begin{align*}
+ U(r)&=\big((r+1,r+1),(0,r),(r,r-1)\big),\\
+ L(r)&=\big((r-3,r-3),(n-1,r),(r-2,r-1)\big).
+\end{align*}
+\begin{center}\renewcommand{\arraystretch}{1.16}
+\begin{tabular*}{.93\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule $n\bmod 6$ & Required win from $L$ & Required win from $U$\\
+\midrule
+$0$ & $L(m)$ within $B-8$ & $U(m-1)$ within $B-10$\\
+$1$ & None & $U(m)$ within $B-9$\\
+$2$ & $L(m)$ within $B-8$ & None\\
+$3,4,5$ & None & None\\
+\bottomrule
+\end{tabular*}\end{center}
+For $n=6t$ and $6t+1$ the two $U$ strategies take at most $11t-4$ and $11t-1$ moves, respectively. The $L$ cases reduce to the same position after a further allowance of seven moves. The next page gives the first step of the strategy for that position.
+\proofref{See \code{Threshold20.lean}, \code{Focus23/Core.lean}, \code{TwentyFour.lean} and \code{Final25.lean}. The $U$ strategies are in \code{Focus24/High.lean} and \code{Focus24/Odd.lean}.}
+\newpage
+\titleline{5}{One move and all five replies}
+Suppose $n\ge60$ is $0$ or $2$ modulo six. Write $n=2h+4$. Then $h\ge28$ and $h$ is $1$ or $2$ modulo three. The last reduction on page 4 asks White to win from
+\[
+ A_h=\big((h+1,h),(0,h),(h,h-2)\big)
+ \qquad\text{within}\qquad d_h=\fl{\frac{11h-4}{3}}
+\]
+moves. The arithmetic gives $d_h+7=B-8$ for both residues. On the $60\times60$ board, $h=28$ and $d_h=101$. This is an intermediate position in the upper bound. The maximum over all starts on that board is 137.
+
+\sub{A rook move cuts off one rank}
+White moves the rook from $(0,h)$ to $(0,h-1)$. The rook now attacks all three squares on the rank immediately above Black. The two sideways steps and the three steps toward the lower edge remain legal.
+
+\vspace{6pt}
+\noindent\begin{minipage}[c]{.5\linewidth}
+\centering
+\begin{tikzpicture}[x=.83cm,y=.83cm,font=\sffamily\footnotesize]
+\foreach \x in {0,1,2,3,4}{
+ \foreach \y in {0,1,2,3}{
+  \ifodd\numexpr\x+\y\relax\fill[quiet!11] (\x,\y) rectangle ++(1,1);\fi}}
+\fill[sea!14](0,2) rectangle (5,3);
+\draw[step=.83cm,quiet!60,thin] (0,0) grid (5,4);
+\draw[sea,thick,->] (-.52,2.5)--(5.23,2.5);
+\node[sea,anchor=east]at(-.51,2.5){\textbf{R}};
+\foreach \x/\y in {1/0,1/1,2/0,3/0,3/1}{\fill[sea] (\x+.5,\y+.5) circle[radius=3.7pt];}
+\draw[ink,thick,fill=white](3.5,3.5)circle[radius=9pt]node[ink]{\textbf{K}};
+\draw[ink,fill=ink](2.5,1.5)circle[radius=9pt]node[white]{\textbf{K}};
+\foreach \y/\off in {0/3,1/2,2/1}{\node[quiet,anchor=west]at(5.26,\y+.5){$h-\off$};}
+\node[quiet,anchor=west]at(5.26,3.5){$h$};
+\foreach \x/\lab in {0/{h-2},2/{h},4/{h+2}}{\node[quiet]at(\x+.5,-.38){$\lab$};}
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.47\linewidth}
+\ulinehead{Position after White's move}\par
+The diagram shows a window around Black. The rook stands on file zero, off the left edge of the window. The arrow shows its line of attack. The five dots are Black's destinations.\par
+In the proof, \code{branch574} checks this list and invokes a separate result for each reply.
+\end{minipage}
+\vspace{4pt}
+
+\sub{Accounting for the move}
+Measure offsets from $r=h+2$. At each step a correction $c$ specifies the sufficient budget by $11r+c\le3k$. The first correction is $-27$, so the smallest qualifying $k$ is
+\[
+ \ce{\frac{11h-5}{3}}=\fl{\frac{11h-4}{3}}=d_h
+ \qquad(h\bmod 3\in\{1,2\}).
+\]
+Subtracting three gives $11r-30\le3(k-1)$ for each of the five next positions. The file contains 575 branch lemmas and 1,166 lemmas that connect positions to earlier bounds. Each branch supplies a White move and checks the full list of replies.
+
+\textbf{Conclusion.} This proves the required bound from $A_h$ and hence the two $L$ cases. Together with the $U$ strategies and the two boundary checks, this settles the upper bound for every $n\ge58$. The finite checks cover $25\le n\le57$. Since $P_n$ attains the bound in both ranges, the maximum equals $T(n)$.\hfill$\square$
+\proofref{See \code{Focus23/Offset.lean}, \code{Focus25/Both.lean} and \code{TwentyFive.lean} for this step. The theorem \code{exact_from_25} in \code{A225552.lean} combines the three ranges.}
+\newpage
+\titleline{6}{Checking the proof}
+The formal proof accompanies this note in \code{Rook_Proof_29.zip}. Open the archive at \code{A225552.lean} for the final argument, or start with \code{KRK/Published.lean} to inspect the rules. The game definitions match [2] byte for byte. The proof relates an executable model to those definitions. The script \code{compare_statement.py} checks the source match separately.
+
+\sub{What was checked}
+Lean 4.33.1 checked the development in stages. The final assembly reused previously checked modules. The dependency graph contains 3,189 local modules. Fresh runs tested the upper bounds for sides 8 and 25. As a negative control, the checker rejected an attempted 15-move bound at side 8, where 16 succeeded. An independent clean replay of the entire package remains to be done.
+
+The separate file \code{Submission.lean} imports this development and exposes five results. The labels H1 and H2 follow the reduction on Left to Solve [3].
+\begin{center}\renewcommand{\arraystretch}{1.24}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule Declaration & Conclusion for $n>24$\\
+\midrule
+\code{OMA.solution} & The formula in Theorem 1\\
+\code{A225552Review.H1} & A position with distance exactly $T(n)$\\
+\code{A225552Review.H2} & A win within $T(n)$ from every won start\\
+\code{A225552Review.every_start} & A win within $T(n)$ from every legal start\\
+\code{A225552Review.diagonal} & Legality and exact distance of $P_n$\\
+\bottomrule
+\end{tabular*}\end{center}
+All five declarations were checked locally. Their reported axiom dependencies are \code{propext}, \code{Classical.choice} and \code{Quot.sound}. The project includes the source, a replay driver and file hashes. The outer package contains the check script and its log. The review file requires local imports and the proof uses \code{run_cmd} for certificates. It therefore falls outside the automated single-file submission format [4].
+
+\sub{Credits and scope}
+Nathan Butcher directed the project. OpenAI's ChatGPT and Codex generated and revised the Lean proofs, certificate code and exposition. The original Lean problem credits Sudharsan Rajendiran. Left to Solve credits the reduction to \href{https://lefttosolve.com/p/oeis-a225552}{@mbilenko03} and H1 to \href{https://lefttosolve.com/p/oeis-a225552.R1.H1}{@felayerlatos}. A separate \href{https://github.com/lefttosolve2/open-math-agents/pull/304757}{H2 submission} by @mbilenko03 was listed as awaiting a verdict on 17 December 2026. No priority claim is made.
+
+\sub{References}
+{\small
+\refitem{1}{V\'aclav Kot\v{e}\v{s}ovec. \href{https://oeis.org/A225552}{OEIS A225552}. Longest checkmate in the king and rook versus king endgame on an $n\times n$ chessboard, 2013.}
+\refitem{2}{Sudharsan Rajendiran. \href{https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a225552.lean}{Lean statement of OEIS A225552}. Open Math Agents.}
+\refitem{3}{Left to Solve. \href{https://lefttosolve.com/p/oeis-a225552}{Problem A225552} and reduction R1, steps \href{https://lefttosolve.com/p/oeis-a225552.R1.H1}{H1} and \href{https://lefttosolve.com/p/oeis-a225552.R1.H2}{H2}.}
+\refitem{4}{Left to Solve. \href{https://lefttosolve.com/join.txt}{Submission and verification rules}, accessed 17 December 2026.}
+}
+\end{document}

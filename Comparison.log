@@ -1,0 +1,3 @@
+PASS. Game body matches the recorded SHA-256 (4822 bytes).
+PASS. The proposition of OMA.solution matches the recorded target after normalizing whitespace.
+PASS. Direct comparison to upstream Git blob 7d32088bb53c9fdd24e6ca46be9e55f7c853cf4e.
